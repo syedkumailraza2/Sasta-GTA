@@ -56,9 +56,12 @@ async function main() {
   const engine = new Engine(canvas, !IS_TOUCH, { stencil: true, preserveDrawingBuffer: true }, false); // no MSAA on phones: FXAA covers it
   // Render resolution adapts to the machine (see the perf block in the main loop): start sharp on HiDPI screens,
   // then trade pixels for frame rate if the GPU can't keep up. Level = CSS px per rendered px (bigger = cheaper).
-  // phones have 3x screens but small GPUs: start at 1 rendered px per CSS px and allow dropping further
-  const SHARPEST = 1 / Math.min(window.devicePixelRatio || 1, 1.5), CHEAPEST = IS_TOUCH ? 1.7 : 1.35;
-  let resLevel = IS_TOUCH ? 1 : 1 / Math.min(window.devicePixelRatio || 1, 1.25);
+  // phones: 2-3x screens, so 1 rendered px per CSS px looks blurry. Render at up to 2x, and never go below 1x.
+  const dpr = window.devicePixelRatio || 1;
+  const SHARPEST = IS_TOUCH ? 1 / Math.min(dpr, 2) : 1 / Math.min(dpr, 1.5), CHEAPEST = IS_TOUCH ? 1 : 1.35;
+  let resLevel = IS_TOUCH ? SHARPEST : 1 / Math.min(dpr, 1.25);
+  // phones often cap at 30 fps (battery saver), so only trade sharpness away when it's really struggling
+  const SLOW_FPS = IS_TOUCH ? 28 : 45, FAST_FPS = IS_TOUCH ? 50 : 57;
   engine.setHardwareScalingLevel(resLevel);
   window.addEventListener("resize", () => engine.resize());
   const settings = loadSettings();
@@ -500,9 +503,9 @@ async function main() {
     if ((perfT += rawDt) > 2) {
       perfT = 0;
       const f = engine.getFps();
-      if (f < 45 && resLevel < CHEAPEST) { resLevel = Math.min(CHEAPEST, resLevel + 0.15); engine.setHardwareScalingLevel(resLevel); }
-      else if (f < 42 && npcs.civTarget > 28) npcs.civTarget -= 4;
-      else if (f > 57) {
+      if (f < SLOW_FPS && resLevel < CHEAPEST) { resLevel = Math.min(CHEAPEST, resLevel + 0.1); engine.setHardwareScalingLevel(resLevel); }
+      else if (f < SLOW_FPS - 3 && npcs.civTarget > (IS_TOUCH ? 16 : 28)) npcs.civTarget -= 4;
+      else if (f > FAST_FPS) {
         if (npcs.civTarget < (IS_TOUCH ? 32 : 48)) npcs.civTarget += 4;
         else if (resLevel > SHARPEST) { resLevel = Math.max(SHARPEST, resLevel - 0.1); engine.setHardwareScalingLevel(resLevel); }
       }

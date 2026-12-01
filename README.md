@@ -33,15 +33,15 @@ npm run dev        # game:          http://localhost:5173
 The game is played in landscape. In portrait it asks you to rotate, and on Android it goes fullscreen and locks to landscape when you tap Join.
 | Touch | Action |
 |---|---|
-| Left side | joystick (appears under your thumb): walk, push all the way to run; in vehicles it steers and accelerates |
+| Left side (on foot) | joystick (appears under your thumb): walk, push all the way to run |
 | Right side | drag to look around |
 | 👊 / 🖐️ / ⤒ / ⇄ | attack (hold to keep firing the katta) / slap / jump / next weapon |
 | F (blue) | appears near a vehicle or shop: get in / walk in; in a vehicle: get out |
 | ₹ (gold) | appears when the kinnar asks for shagun |
-| In vehicles | BRAKE (handbrake), HORN, ◀ ⚠ ▶ indicators; helicopter: ▲ up / ▼ down |
+| In vehicles | ◀ ▶ steer (left) · ▲ GAS / ▼ BRAKE-reverse pedals (right) · HANDBRAKE, HORN, small ◀ ⚠ ▶ indicators; helicopter: ◀ ▶ turn, ▲ ▼ forward/back, ⤒ ⤓ up/down |
 | ❚❚ / 🗺️ / ⌨️ CHEAT | pause / map (tap to set a waypoint, ＋ － ◎ ✕ buttons) / cheat code box |
 
-Phones start with lighter settings (shadows and post-FX off, fewer people and cars, lower render resolution). You can turn effects back on in Settings. To try the touch controls on a desktop, open the game with `?touch=1`.
+Phones start with lighter settings (shadows and post-FX off, fewer people and cars). They render at 2× for a sharp picture and only drop resolution (never below 1×) if the frame rate falls under 28 FPS. You can turn effects back on in Settings. To try the touch controls on a desktop, open the game with `?touch=1`.
 
 ## Gameplay
 - **Combat:** hits cause blood spatter and hit text. People flee, or fight back if they're brave. Knocked-out people drop ₹ notes; collecting them plays "paisa hi paisa hoga" (₹400+ plays "money follows").

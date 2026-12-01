@@ -265,14 +265,24 @@ html.touch #indicators { bottom: 74px; gap: 150px; font-size: 30px; }
 #touchUI .tBtn span { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 #touchUI .tBig { background: rgba(200,40,40,.6); border-color: rgba(255,160,160,.8); font-size: 30px; }
 #touchUI .tBtn.down, #touchUI .tSmall.down { background: rgba(255,170,40,.85); color: #000; transform: scale(.93); }
-#touchUI .tInd { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 8px; }
+#touchUI .tInd { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 8px; }
 #touchUI .tCtx { position: absolute; right: calc(env(safe-area-inset-right) + 248px); bottom: 96px; display: flex; flex-direction: column; gap: 10px; }
 #touchUI .tF { background: rgba(40,120,220,.7); border-color: #9cc8ff; font-size: 26px; }
 #touchUI .tG { background: rgba(230,160,30,.75); border-color: #ffe08a; font-size: 26px; }
 /* which buttons exist right now */
 #touchUI [class*="only-"], #touchUI .tF, #touchUI .tG { display: none !important; }
 #touchUI[data-mode="foot"] .only-foot, #touchUI[data-mode="car"] .only-road, #touchUI[data-mode="boat"] .only-water,
-#touchUI[data-mode="heli"] .only-heli, #touchUI.gun .only-gun, #touchUI.canF .tF, #touchUI.canG .tG { display: flex !important; }
+#touchUI[data-mode="heli"] .only-heli, #touchUI.gun .only-gun, #touchUI.canF .tF, #touchUI.canG .tG,
+#touchUI[data-mode="car"] .only-veh, #touchUI[data-mode="boat"] .only-veh, #touchUI[data-mode="heli"] .only-veh { display: flex !important; }
+/* vehicles: arrow buttons instead of the joystick; the action buttons move up above the pedals */
+#touchUI:not([data-mode="foot"]) .tStickZone { display: none; }
+#touchUI:not([data-mode="foot"]) .tCluster { bottom: 112px; }
+#touchUI:not([data-mode="foot"]) .tLook { width: 40%; right: 30%; }
+#touchUI .tSteer { position: absolute; left: calc(env(safe-area-inset-left) + 18px); bottom: 18px; gap: 14px; }
+#touchUI .tPedals { position: absolute; right: calc(env(safe-area-inset-right) + 18px); bottom: 18px; gap: 14px; align-items: flex-end; }
+#touchUI .tArrow { width: 84px; height: 84px; border-radius: 18px; font-size: 34px; background: rgba(0,0,0,.45); }
+#touchUI .tGas { height: 96px; background: rgba(40,160,70,.6); border-color: #9be7a8; }
+#touchUI .tBrake { background: rgba(200,50,50,.55); border-color: #ffadad; }
 
 /* short landscape screens (phones): compact title, pause menu and shop */
 @media (max-height: 500px) {

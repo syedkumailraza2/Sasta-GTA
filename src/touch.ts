@@ -21,7 +21,8 @@ const STICK_R = 56;
 
 /**
  * On-screen controls for phones (GTA-mobile style):
- * - left half: floating joystick (appears under the thumb). Walk, push fully to run, steer/throttle in vehicles
+ * - on foot, left half: floating joystick (appears under the thumb). Walk, push fully to run
+ * - in vehicles: ◀ ▶ steering buttons on the left, ▲ gas / ▼ brake-reverse pedals on the right
  * - right half: drag to look around
  * - buttons that change with what you're doing (on foot / car / boat / heli / holding the katta)
  * Everything is written into Input's virtual layer, so the game code reads touch exactly like keys and mouse.
@@ -33,6 +34,11 @@ export class TouchControls {
   private atkIcon!: HTMLElement;
   private jumpLbl!: HTMLElement;
   private fLbl!: HTMLElement;
+  private upLbl!: HTMLElement;
+  private downLbl!: HTMLElement;
+  private mode = "";
+  /** lets go of the joystick (when getting into a vehicle the arrows take over) */
+  private resetStick = () => {};
 
   constructor(private input: Input, actions: { pause(): void; map(): void; cheat(): void }) {
     const root = (this.root = document.createElement("div"));
@@ -52,8 +58,16 @@ export class TouchControls {
         <button class="tBtn" data-key="Space" aria-label="Jump"><span class="tJump">⤒<small>KUUDO</small></span></button>
         <button class="tBtn only-foot" data-act="swap" aria-label="Switch weapon">⇄<small>HATHIYAAR</small></button>
         <button class="tBtn only-gun" data-key="KeyR" aria-label="Reload">↻<small>RELOAD</small></button>
-        <button class="tBtn only-heli" data-key="ShiftLeft" aria-label="Down">▼<small>NEECHE</small></button>
+        <button class="tBtn only-heli" data-key="ShiftLeft" aria-label="Down">⤓<small>NEECHE</small></button>
         <button class="tBtn only-road only-water" data-key="KeyH" aria-label="Horn">📯<small>HORN</small></button>
+      </div>
+      <div class="tSteer only-veh">
+        <button class="tBtn tArrow" data-key="ArrowLeft" aria-label="Steer left">◀</button>
+        <button class="tBtn tArrow" data-key="ArrowRight" aria-label="Steer right">▶</button>
+      </div>
+      <div class="tPedals only-veh">
+        <button class="tBtn tArrow tBrake" data-key="ArrowDown" aria-label="Brake / reverse"><span class="tDownLbl">▼<small>BRAKE</small></span></button>
+        <button class="tBtn tArrow tGas" data-key="ArrowUp" aria-label="Accelerate"><span class="tUpLbl">▲<small>GAS</small></span></button>
       </div>
       <div class="tInd only-road">
         <button class="tSmall" data-key="KeyQ" aria-label="Left indicator">◀</button>
@@ -68,6 +82,8 @@ export class TouchControls {
     this.atkIcon = root.querySelector(".tAtk")!;
     this.jumpLbl = root.querySelector(".tJump")!;
     this.fLbl = root.querySelector(".tFLbl")!;
+    this.upLbl = root.querySelector(".tUpLbl")!;
+    this.downLbl = root.querySelector(".tDownLbl")!;
 
     // ---- buttons ----
     const acts: Record<string, () => void> = { pause: actions.pause, map: actions.map, cheat: actions.cheat, swap: () => { input.wheel += 1; } };
@@ -126,6 +142,11 @@ export class TouchControls {
     };
     zone.addEventListener("pointerup", endStick);
     zone.addEventListener("pointercancel", endStick);
+    this.resetStick = () => {
+      if (stickId !== -1 && zone.hasPointerCapture(stickId)) zone.releasePointerCapture(stickId);
+      stickId = -1; input.stickX = input.stickY = 0;
+      base.classList.add("hidden"); zone.classList.remove("active");
+    };
 
     // ---- look (drag on the right side) ----
     const look = root.querySelector<HTMLElement>(".tLook")!;
@@ -157,12 +178,19 @@ export class TouchControls {
     if (key === this.last) return;
     this.last = key;
     const r = this.root;
+    if (s.mode !== this.mode) {
+      // on foot = joystick, in any vehicle = arrow buttons: drop whatever the other one was holding
+      if ((s.mode === "foot") !== (this.mode === "foot")) { this.resetStick(); this.input.releaseAll(); for (const b of this.buttons) b.el.classList.remove("down"); }
+      this.mode = s.mode;
+    }
     r.dataset.mode = s.mode;
     r.classList.toggle("gun", s.gun && s.mode === "foot");
     r.classList.toggle("canF", s.canF || s.mode !== "foot");
     r.classList.toggle("canG", s.canG);
     this.atkIcon.textContent = s.icon;
-    this.jumpLbl.innerHTML = s.mode === "heli" ? "▲<small>UPAR</small>" : s.mode === "foot" ? "⤒<small>KUUDO</small>" : "■<small>BRAKE</small>";
+    this.jumpLbl.innerHTML = s.mode === "heli" ? "⤒<small>UPAR</small>" : s.mode === "foot" ? "⤒<small>KUUDO</small>" : "■<small>HANDBRAKE</small>";
+    this.upLbl.innerHTML = s.mode === "heli" ? "▲<small>AAGE</small>" : "▲<small>GAS</small>";
+    this.downLbl.innerHTML = s.mode === "heli" ? "▼<small>PEECHE</small>" : "▼<small>BRAKE</small>";
     this.fLbl.innerHTML = s.mode === "foot" ? "F<small>ANDAR</small>" : "F<small>UTRO</small>";
   }
 }
