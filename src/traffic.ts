@@ -5,6 +5,7 @@ import type { World } from "./world";
 import type { NpcManager } from "./npc";
 import { groundAt, isWater, clampToBounds, N } from "./world/town";
 import { CharacterLibrary, type CharKind } from "./characters";
+import { IS_TOUCH } from "./device";
 
 type TrafficState = { a: Node; b: Node; c: Node };
 const PARKED_MIX: [VehicleKind, number][] = [["auto", 30], ["car_small", 18], ["car_sedan", 10], ["suv", 5], ["taxi", 10], ["motorcycle", 10], ["scooter", 12], ["truck", 5]];
@@ -33,8 +34,9 @@ export class TrafficManager {
   persistent = new Set<Vehicle>();
   init() {
     const t = this.w.town;
-    for (const p of t.parking.slice(0, 70)) this.spawn(pickWeighted(PARKED_MIX), new Vector3(p.x, 0, p.z), p.heading);
-    for (let i = 0; i < 16; i++) this.spawnTraffic(this.w.player.position, 15, 140);
+    // phones get a lighter street: fewer parked cars and moving traffic
+    for (const p of t.parking.slice(0, IS_TOUCH ? 40 : 70)) this.spawn(pickWeighted(PARKED_MIX), new Vector3(p.x, 0, p.z), p.heading);
+    for (let i = 0; i < (IS_TOUCH ? 10 : 16); i++) this.spawnTraffic(this.w.player.position, 15, 140);
     // water vehicles at the jetty, chopper on the helipad, supercars on the promenade
     for (const m of t.moorings) this.persistent.add(this.spawn(m.kind, new Vector3(m.x, 0, m.z), m.heading));
     this.persistent.add(this.spawn("heli", t.helipad, Math.PI));
@@ -164,7 +166,7 @@ export class TrafficManager {
       v.followPath(dt, cruise, blocked);
     }
     const trafficCount = this.traffic.size;
-    if (trafficCount < 12) this.spawnTraffic(pp, 60, 120);
+    if (trafficCount < (IS_TOUCH ? 8 : 12)) this.spawnTraffic(pp, 60, 120);
 
     // ---------------- police cars
     const lvl = w.wanted.level;

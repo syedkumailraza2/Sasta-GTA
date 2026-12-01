@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Sasta GTA: Bhaukaal Nagar – Free Desi Open-World Browser Game</title>
   <meta name="description" content="Sasta GTA is a free desi open-world game you play right in your browser. Drive autos, Bullets and supercars around Bhaukaal Nagar, dodge cows and traffic signals, fight with belts and cricket bats, outrun the police and the army, and hear Hindi meme dialogues. No download needed." />
   <meta name="keywords" content="Sasta GTA, desi GTA, Indian GTA game, browser game, free online game, open world game, Bhaukaal Nagar, auto rickshaw game, Hindi game, WebGL game" />
@@ -89,6 +92,11 @@
       <div><kbd>1-6</kbd> hathiyaar · <kbd>F</kbd> gaadi · <kbd>H</kbd> horn</div>
       <div><kbd>M</kbd> map · <kbd>ESC</kbd> pause</div>
     </div>
+    <div class="touchHint">
+      <div>👈 Left side: <b>joystick</b> (push it all the way to run)</div>
+      <div>👉 Right side: <b>drag to look</b> · buttons to hit, jump and drive</div>
+      <div>⌨️ <b>CHEAT</b> button: type cheat codes</div>
+    </div>
     <div class="musicHint" id="musicHint">🔊 click anywhere for music</div>
     <div class="legal">Not affiliated with Rockstar Games. Bas sasta hai.</div>
   </div>
@@ -143,13 +151,19 @@
     <div class="tabBody" id="tab-map">
       <canvas id="bigmap"></canvas>
       <div class="mapLegend"><span style="border-color:#4fc3f7">✂️ Saloon</span><span style="border-color:#f48fb1">👕 Kapde</span><span style="border-color:#ff8a65">🔫 Hathiyaar</span><span style="border-color:#81c784">💊 Dawai</span><span style="border-color:#ffb74d">🛵 Gaadi showroom</span></div>
-      <div class="mapHelp">Click: set waypoint · Right-click: clear · Scroll: zoom · Drag: pan · <b>C</b>: centre on you</div>
+      <div class="mapHelp"><span class="onlyDesk">Click: set waypoint · Right-click: clear · Scroll: zoom · Drag: pan · <b>C</b>: centre on you</span><span class="onlyTouch">Tap: set waypoint · Drag: pan</span></div>
+      <div class="mapBtns"><button data-z="in" aria-label="Zoom in">＋</button><button data-z="out" aria-label="Zoom out">－</button><button data-z="me" aria-label="Centre on you">◎</button><button data-z="clear" aria-label="Clear waypoint">✕</button></div>
     </div>
     <div class="tabBody hidden" id="tab-settings">
       <div class="settingsGrid" id="settingsGrid"></div>
     </div>
     <div class="tabBody hidden" id="tab-cheats">
-      <p class="cheatIntro">Type these while playing, just like GTA. Shhh… 🤫</p>
+      <form id="cheatForm" class="cheatForm" autocomplete="off">
+        <input id="cheatInput" type="text" placeholder="Cheat code likho… e.g. PAISAHIPAISA" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="24" />
+        <button type="submit" class="join small">CHALAO</button>
+        <span id="cheatMsg" class="cheatMsg"></span>
+      </form>
+      <p class="cheatIntro"><span class="onlyDesk">Type a code in the box above, or just type it while playing, like GTA. </span>Tap a code below to fill it in. Shhh… 🤫</p>
       <div class="cheatList" id="cheatList"></div>
     </div>
     <div class="tabBody hidden" id="tab-controls">
@@ -169,6 +183,9 @@
     <div class="deadHi">घी ख़तम</div>
     <div class="deadSub" id="deadSub">Hospital ka bill: ₹0</div>
   </div>
+
+  <!-- phones held upright -->
+  <div id="rotate"><div class="rotPhone">📱</div><div class="rotText">Phone ko ghumao</div><div class="rotSub">Sasta GTA is played in landscape mode</div></div>
 
   <!-- title settings popup reuses the settings grid -->
   <div id="flash"></div>

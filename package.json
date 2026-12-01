@@ -7,14 +7,22 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "assets:optimize": "node scripts/optimize-assets.mjs",
+    "assets:upload": "node --env-file-if-exists=.env.local scripts/upload-r2.mjs"
   },
   "dependencies": {
     "@babylonjs/core": "^9.37.1",
     "@babylonjs/loaders": "^9.37.1",
-    "@babylonjs/materials": "^9.37.1"
+    "@babylonjs/materials": "^9.37.1",
+    "meshoptimizer": "^0.22.0"
   },
   "devDependencies": {
+    "@gltf-transform/core": "^4.1.1",
+    "@gltf-transform/extensions": "^4.1.1",
+    "@gltf-transform/functions": "^4.1.1",
+    "aws4fetch": "^1.0.20",
+    "sharp": "^0.33.5",
     "typescript": "^7.0.2",
     "vite": "^8.3.8"
   }

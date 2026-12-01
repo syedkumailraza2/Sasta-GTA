@@ -3,6 +3,7 @@ import {
 } from "@babylonjs/core";
 import { WaterMaterial } from "@babylonjs/materials/water";
 import "@babylonjs/loaders/glTF";
+import { asset } from "../assets";
 import { HALF, JETTY, coastR, coastX, isWater, inLandCell } from "./town";
 import { mulberry32 } from "./rng";
 
@@ -65,14 +66,9 @@ export function createSea(scene: Scene, reflect: AbstractMesh[]) {
   return water;
 }
 
-const exists = async (url: string) => {
-  try { const r = await fetch(url, { method: "HEAD" }); return r.ok && !(r.headers.get("content-type") ?? "").includes("html"); } catch { return false; }
-};
-
 /** Instance a downloaded prop (normalised to `height`), or return null so we build a procedural one. */
 async function propFactory(scene: Scene, url: string, height: number) {
-  if (!(await exists(url))) return null;
-  const c = await LoadAssetContainerAsync(url, scene);
+  const c = await LoadAssetContainerAsync(asset(url), scene);
   const inst = c.instantiateModelsToScene((n) => `tpl_${n}`, false, { doNotInstantiate: true });
   const root = inst.rootNodes[0] as TransformNode;
   for (const m of root.getChildMeshes()) if (/shadow|ground|floor|plane/i.test(m.name)) m.dispose();

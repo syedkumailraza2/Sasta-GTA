@@ -1,8 +1,8 @@
-import { Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, TransformNode, Vector3, Vector4 } from "@babylonjs/core";
+import { AbstractMesh, Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, TransformNode, Vector3, Vector4 } from "@babylonjs/core";
 import { buildWeaponMesh, type WeaponId } from "./weapons";
 
 type Kind = "money" | "weapon" | "chai";
-export type Pickup = { kind: Kind; node: TransformNode; label?: Mesh; amount: number; weapon?: WeaponId; age: number; life: number; respawn?: number; home?: Vector3 };
+export type Pickup = { kind: Kind; node: TransformNode; label?: AbstractMesh; amount: number; weapon?: WeaponId; age: number; life: number; respawn?: number; home?: Vector3 };
 
 /** ₹ note bundles that pop out of knocked-out people, weapon pickups and cutting-chai health. */
 export class Pickups {
@@ -69,16 +69,28 @@ export class Pickups {
     this.items.push({ kind: "weapon", node, label, amount: 0, weapon: id, age: 0, life: Infinity, home: node.position.clone() });
   }
 
+  /** every chai pickup is the same: one cup, one tea and one label, drawn as GPU instances (was 3 meshes + a
+   * 512px label texture per pickup) */
+  private chaiSrc: { cup: Mesh; tea: Mesh; label: Mesh } | null = null;
   chai(at: Vector3) {
+    if (!this.chaiSrc) {
+      const cup = MeshBuilder.CreateCylinder("cup", { height: 0.22, diameterTop: 0.16, diameterBottom: 0.11, tessellation: 12 }, this.scene);
+      const glass = new StandardMaterial("chaiGlass", this.scene); glass.diffuseColor = new Color3(0.9, 0.95, 1); glass.alpha = 0.45;
+      cup.material = glass;
+      const tea = MeshBuilder.CreateCylinder("tea", { height: 0.17, diameterTop: 0.145, diameterBottom: 0.1, tessellation: 12 }, this.scene);
+      tea.material = this.chaiMat;
+      const label = this.label("☕ CHAI +40", "#ffb38a");
+      for (const m of [cup, tea, label]) { m.isVisible = false; m.isPickable = false; m.metadata = { noShadow: true }; }
+      this.chaiSrc = { cup, tea, label };
+    }
+    const src = this.chaiSrc;
     const node = new TransformNode("chai", this.scene);
-    const cup = MeshBuilder.CreateCylinder("cup", { height: 0.22, diameterTop: 0.16, diameterBottom: 0.11, tessellation: 12 }, this.scene);
-    const glass = new StandardMaterial("chaiGlass", this.scene); glass.diffuseColor = new Color3(0.9, 0.95, 1); glass.alpha = 0.45;
-    cup.material = glass; cup.parent = node; cup.isPickable = false;
-    const tea = MeshBuilder.CreateCylinder("tea", { height: 0.17, diameterTop: 0.145, diameterBottom: 0.1, tessellation: 12 }, this.scene);
-    tea.material = this.chaiMat; tea.parent = node; tea.position.y = -0.02; tea.isPickable = false;
+    const cup = src.cup.createInstance("cup"); cup.parent = node; cup.isPickable = false;
+    const tea = src.tea.createInstance("tea"); tea.parent = node; tea.position.y = -0.02; tea.isPickable = false;
     node.position.set(at.x, 0.7 + at.y, at.z);
-    const label = this.label("☕ CHAI +40", "#ffb38a");
-    label.parent = node; label.position.y = 0.55;
+    const label = src.label.createInstance("pl");
+    label.parent = node; label.position.y = 0.55; label.billboardMode = Mesh.BILLBOARDMODE_ALL; label.isPickable = false;
+    for (const m of [cup, tea, label]) m.metadata = { noShadow: true };
     this.items.push({ kind: "chai", node, label, amount: 40, age: 0, life: Infinity, home: node.position.clone() });
   }
 
@@ -109,7 +121,7 @@ export class Pickups {
 
   private remove(i: number) {
     const p = this.items[i];
-    p.label?.material?.dispose(true, true);
+    if (p.kind === "money") p.label?.material?.dispose(true, true); // chai/weapon labels can be shared
     p.node.dispose(); // shared note/band materials must survive
     this.items.splice(i, 1);
   }

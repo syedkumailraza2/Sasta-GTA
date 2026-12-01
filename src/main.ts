@@ -31,7 +31,10 @@ import { Shops } from "./shops";
 import { PlayerLook, loadLook } from "./look";
 import "./style.css";
 import { ColliderGrid, Grid } from "./grid";
+import { WEAPONS } from "./weapons";
 import { initAnalytics, track } from "./analytics";
+import { IS_TOUCH } from "./device";
+import { TouchControls } from "./touch";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const setLoading = (msg: string, pct: number) => { $("loadingMsg").textContent = msg; $("loadingBar").style.width = `${pct}%`; };
@@ -50,8 +53,13 @@ async function main() {
   const loadStart = performance.now();
   $("loadTip").textContent = TIPS[Math.floor(Math.random() * TIPS.length)];
   const canvas = $<HTMLCanvasElement>("game");
-  const engine = new Engine(canvas, true, { stencil: true, preserveDrawingBuffer: true }, false);
-  engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 1.5));
+  const engine = new Engine(canvas, !IS_TOUCH, { stencil: true, preserveDrawingBuffer: true }, false); // no MSAA on phones: FXAA covers it
+  // Render resolution adapts to the machine (see the perf block in the main loop): start sharp on HiDPI screens,
+  // then trade pixels for frame rate if the GPU can't keep up. Level = CSS px per rendered px (bigger = cheaper).
+  // phones have 3x screens but small GPUs: start at 1 rendered px per CSS px and allow dropping further
+  const SHARPEST = 1 / Math.min(window.devicePixelRatio || 1, 1.5), CHEAPEST = IS_TOUCH ? 1.7 : 1.35;
+  let resLevel = IS_TOUCH ? 1 : 1 / Math.min(window.devicePixelRatio || 1, 1.25);
+  engine.setHardwareScalingLevel(resLevel);
   window.addEventListener("resize", () => engine.resize());
   const settings = loadSettings();
   const audio = new Audio(settings);
@@ -96,7 +104,7 @@ async function main() {
 
   setLoading("Sun, shadows aur dhool…", 25);
   await frame();
-  const csm = new CascadedShadowGenerator(2048, sun);
+  const csm = new CascadedShadowGenerator(IS_TOUCH ? 1024 : 2048, sun);
   csm.numCascades = 2; csm.shadowMaxZ = 110; csm.lambda = 0.85; csm.stabilizeCascades = true;
   csm.usePercentageCloserFiltering = true; csm.filteringQuality = CascadedShadowGenerator.QUALITY_MEDIUM;
   csm.darkness = 0.25; csm.bias = 0.003; csm.normalBias = 0.02;
@@ -104,7 +112,9 @@ async function main() {
   // dynamic things (characters, vehicles, pickups) cast shadows as they spawn
   const noShadow = /collider|actor|veh\d|splat|^ft$|^pl$|skyBox|solid|bound|ring|wires/;
   // crowds (60 skinned NPCs x 3 cascades) are too expensive to cast shadows; the player and vehicles do
-  scene.onNewMeshAddedObservable.add((m: AbstractMesh) => { if (!noShadow.test(m.name)) setTimeout(() => m.isVisible && !m.metadata?.noShadow && csm.addShadowCaster(m), 0); });
+  // includeDescendants=false: every mesh gets its own event anyway, and glTF "__root__" meshes would otherwise drag
+  // every child (whole NPC crowds, vehicle templates) into the shadow map past the noShadow flag
+  scene.onNewMeshAddedObservable.add((m: AbstractMesh) => { if (!noShadow.test(m.name)) setTimeout(() => !m.isDisposed() && m.isVisible && !m.metadata?.noShadow && m.getTotalVertices() > 0 && csm.addShadowCaster(m, false), 0); });
 
   const pipeline = new DefaultRenderingPipeline("post", true, scene, [camera]);
   pipeline.fxaaEnabled = true;
@@ -113,7 +123,7 @@ async function main() {
   pipeline.imageProcessing.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
   pipeline.imageProcessing.exposure = 1.4; pipeline.imageProcessing.contrast = 1.25;
   pipeline.imageProcessing.vignetteColor = new Color4(0.25, 0.1, 0.02, 0); pipeline.imageProcessing.vignetteWeight = 2.2;
-  pipeline.bloomThreshold = 0.82; pipeline.bloomWeight = 0.35; pipeline.bloomKernel = 64;
+  pipeline.bloomThreshold = 0.82; pipeline.bloomWeight = 0.35; pipeline.bloomKernel = 32; pipeline.bloomScale = 0.4;
   pipeline.grain.intensity = 4; pipeline.grain.animated = true;
   pipeline.chromaticAberration.aberrationAmount = 3;
   const applyGraphics = () => {
@@ -192,7 +202,8 @@ async function main() {
   npcs.prewarm([["police", 7], ["army", 6], ["casual", 3], ["punk", 3], ["business", 3], ["beach", 3], ["woman1", 3], ["woman2", 3]]);
   const poolVehicles = traffic.prewarm([["police", 3], ["suv", 2], ["scooter", 2], ["motorcycle", 2], ["auto", 2], ["car_small", 2], ["car_sedan", 1], ["taxi", 1], ["truck", 1]]);
   fx.warm();
-  for (let i = 0; i < 34; i++) npcs.spawnCiv(town.spawn, 4, 50);
+  for (let i = 0; i < (IS_TOUCH ? 18 : 34); i++) npcs.spawnCiv(town.spawn, 4, 50);
+  if (IS_TOUCH) npcs.civTarget = 24;
   npcs.spawnCow(new Vector3(roadCenter(4) + 2, 0, roadCenter(4) + 20)); // just one to start: they're rare now
 
   // weapon & chai pickups dotted around
@@ -208,6 +219,7 @@ async function main() {
   if (owned.has("bigmag")) { player.clipSize = 12; player.ammo = 12; }
   if (owned.has("chyawan")) { player.maxHealth = 150; player.health = 150; }
   shops.onClose = () => { chase.yaw = player.facing; if (state === "playing") input.lock(); };
+  if (IS_TOUCH) shops.onOpen = () => input.unlock();
 
   // ---- map, GPS, menu ----
   const zones = [
@@ -272,12 +284,13 @@ async function main() {
     track("cheat_used", { code: c.code });
     hud.toast(`🎉 CHEAT ACTIVATED: ${c.code} · ${msg}`, 4000);
     if (!["PAISAHIPAISA", "TUNAKTUNAK", "THULLAHATAO", "BADHAI"].includes(c.code)) audio.say("kaisa_laga_majak", { force: true });
+    if (state === "paused") resume(); // typed in the cheat box: straight back into the game to see it
   });
 
   const menu = new PauseMenu(minimap, settings, () => {
     saveSettings(settings); audio.applySettings(); applyGraphics();
     chase.sensitivity = settings.sensitivity; chase.invertY = settings.invertY;
-  }, () => ({ x: player.vehiclePos().x, z: player.vehiclePos().z, yaw: player.inVehicle && player.vehicle ? player.vehicle.heading : player.yaw, blips: blips() }), setWaypoint, cheatList);
+  }, () => ({ x: player.vehiclePos().x, z: player.vehiclePos().z, yaw: player.inVehicle && player.vehicle ? player.vehicle.heading : player.yaw, blips: blips() }), setWaypoint, cheatList, (code) => cheats.tryCode(code));
 
   // ---- wanted reactions ----
   let bribing = false; // the bribe cheat has its own line, so skip the usual "ek dum se waqt badal diya"
@@ -340,10 +353,11 @@ async function main() {
     $("hud").classList.remove("hidden");
     chase.snapTo(player.position, player.yaw);
     input.lock();
-    hud.toast("WASD chalo · LMB mukka · RMB thappad · E (hold) hathiyaar wheel · F gaadi · M map");
+    hud.toast(IS_TOUCH ? "👈 Joystick se chalo · 👉 drag karke dekho · ⌨️ CHEAT button" : "WASD chalo · LMB mukka · RMB thappad · E (hold) hathiyaar wheel · F gaadi · M map");
+    if (IS_TOUCH) goLandscape();
   };
   const onTitle = () => !$("title").classList.contains("hidden");
-  const pause = (tab = "map") => { state = "paused"; menu.setOpen(true, tab); if (document.pointerLockElement) document.exitPointerLock(); };
+  const pause = (tab = "map") => { state = "paused"; menu.setOpen(true, tab); input.unlock(); };
   const resume = () => {
     if (state !== "paused") return;
     menu.setOpen(false);
@@ -358,6 +372,7 @@ async function main() {
     menu.setOpen(false); state = "title"; audio.stopAmbience(); audio.startTitleMusic(); showTitle();
   });
   window.addEventListener("keydown", (e) => {
+    if (e.target instanceof HTMLInputElement) return; // typing a cheat code
     if (state === "title" && e.code === "Enter" && !menu.open) join();
     else if (state === "paused" && (e.code === "KeyM" || e.code === "Enter")) resume();
     else if (state === "playing" && e.code === "KeyM" && !shops.open) pause("map");
@@ -378,7 +393,19 @@ async function main() {
   let lastZone = "", shotT = 0, shotIdx = 0, perfT = 0, ambT = 0, edgeT = 0;
   const SHOT_LEN = 9;
 
+  // ---- touch controls (phones) ----
+  const touch = IS_TOUCH ? new TouchControls(input, { pause: () => pause("map"), map: () => pause("map"), cheat: () => { pause("cheats"); menu.focusCheat(); } }) : null;
+  /** fullscreen + landscape lock where the browser allows it (Android); iOS shows the rotate hint instead */
+  function goLandscape() {
+    const el = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => void };
+    const lock = () => (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> })?.lock?.("landscape").catch(() => undefined);
+    if (document.fullscreenElement) { void lock(); return; }
+    const p = el.requestFullscreen?.({ navigationUI: "hide" }) ?? (el.webkitRequestFullscreen?.(), undefined);
+    void Promise.resolve(p).then(lock).catch(() => undefined);
+  }
+
   scene.onBeforeRenderObservable.add(() => {
+    touch?.setVisible(state === "playing" && !shops.open && !player.dead);
     const rawDt = Math.min(engine.getDeltaTime() / 1000, 1 / 20);
     // weapon wheel = bullet time; a heavy hit freezes the world for a few frames (hit-stop)
     hitStop -= rawDt;
@@ -464,13 +491,21 @@ async function main() {
     ch.classList.toggle("hidden", player.weapon !== "katta" || !!v || player.dead || !!shops.open);
     ch.classList.toggle("hit", player.hitMarker > 0);
 
+    if (touch && active) touch.update({
+      mode: !v ? "foot" : v.cls === "heli" ? "heli" : v.cls === "boat" ? "boat" : "car",
+      gun: player.weapon === "katta", canF: player.prompt.startsWith("[F]"), canG: player.prompt.startsWith("[G]"), icon: WEAPONS[player.weapon].icon,
+    });
     if (state === "dead" && (deadT += rawDt) > 7) respawn();
-    // adaptive crowd: as many pedestrians as the machine can comfortably draw (28-60)
+    // adaptive quality: resolution first (biggest GPU win, least visible), then crowd size (28-48)
     if ((perfT += rawDt) > 2) {
       perfT = 0;
       const f = engine.getFps();
-      if (f < 42 && npcs.civTarget > 28) npcs.civTarget -= 4;
-      else if (f > 55 && npcs.civTarget < 48) npcs.civTarget += 4;
+      if (f < 45 && resLevel < CHEAPEST) { resLevel = Math.min(CHEAPEST, resLevel + 0.15); engine.setHardwareScalingLevel(resLevel); }
+      else if (f < 42 && npcs.civTarget > 28) npcs.civTarget -= 4;
+      else if (f > 57) {
+        if (npcs.civTarget < (IS_TOUCH ? 32 : 48)) npcs.civTarget += 4;
+        else if (resLevel > SHARPEST) { resLevel = Math.max(SHARPEST, resLevel - 0.1); engine.setHardwareScalingLevel(resLevel); }
+      }
     }
     input.endFrame();
   });

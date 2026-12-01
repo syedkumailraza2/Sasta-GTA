@@ -1,4 +1,5 @@
 import type { Settings } from "./settings";
+import { asset } from "./assets";
 
 /** All clips live in /public/assets/sfx/<name>.mp3 */
 export const CLIPS = [
@@ -96,7 +97,7 @@ export class Audio {
     const jobs = [...CLIPS.map((c) => [c, `assets/sfx/${c}.mp3`]), ...voices.flatMap((v) => [[`${v}_f`, `assets/voice/${v}_f.mp3`], [`${v}_m`, `assets/voice/${v}_m.mp3`]])];
     await Promise.all(jobs.map(async ([key, url]) => {
       try {
-        const ab = await fetch(url).then((r) => r.arrayBuffer());
+        const ab = await fetch(asset(url)).then((r) => { if (!r.ok) throw new Error(`${r.status}`); return r.arrayBuffer(); });
         this.buffers.set(key, await this.ctx.decodeAudioData(ab));
       } catch (e) { console.warn("[audio] failed", key, e); }
       onProgress?.(++done / jobs.length);

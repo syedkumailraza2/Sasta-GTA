@@ -193,3 +193,109 @@ body.grey #game { filter: grayscale(1) contrast(1.15) brightness(.9); transition
 .mapLegend { position: absolute; right: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: calc(100% - 24px); }
 .mapLegend span { background: rgba(10,10,14,.85); border: 2px solid; border-radius: 14px; padding: 3px 10px; font-size: 13px; font-family: Anton, sans-serif; letter-spacing: .5px; }
 .srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ================= cheat box + map buttons (all devices) ================= */
+.cheatForm { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 4px 0 12px; }
+#cheatInput { flex: 1 1 260px; max-width: 420px; font: 22px Anton, sans-serif; letter-spacing: 2px; text-transform: uppercase; color: #ffd166;
+  background: rgba(0,0,0,.55); border: 2px solid #555; border-radius: 8px; padding: 8px 12px; outline: none; }
+#cheatInput:focus { border-color: var(--saffron); }
+#cheatInput::placeholder { color: #777; font-size: 15px; letter-spacing: .5px; text-transform: none; font-family: Inter, sans-serif; }
+.cheatMsg { color: #ff8787; font-size: 14px; }
+button.cheat { text-align: left; color: inherit; font: inherit; cursor: pointer; }
+button.cheat:hover { border-color: var(--saffron); }
+.tabBody#tab-cheats, .tabBody#tab-settings, .tabBody#tab-controls { overflow-y: auto; }
+.mapBtns { position: absolute; right: 12px; top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.mapBtns button { width: 40px; height: 40px; border-radius: 8px; border: 2px solid #444; background: rgba(10,10,14,.85); color: #fff; font-size: 20px; cursor: pointer; }
+.mapBtns button:active { background: var(--saffron); color: #000; }
+.onlyTouch, .touchHint { display: none; }
+#rotate { display: none; }
+
+/* ================= phones / tablets (html.touch, set by src/device.ts) ================= */
+html.touch, html.touch body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
+html.touch input { -webkit-user-select: text; user-select: text; }
+html.touch .onlyTouch { display: inline; }
+html.touch .onlyDesk, html.touch .controls, html.touch #driveHelp, html.touch #wheel .wheelHint { display: none !important; }
+html.touch .touchHint { display: grid; position: absolute; right: 4vw; bottom: 12vh; gap: 6px; font-size: 13px; color: #f1e4d3; text-align: right; text-shadow: 0 1px 2px #000; }
+html.touch .musicHint { font-size: 12px; }
+
+/* held upright: ask for landscape */
+@media (orientation: portrait) {
+  html.touch #rotate { display: flex; position: fixed; inset: 0; z-index: 100; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    background: radial-gradient(circle at 50% 40%, #3a1d0a, #000 75%); text-align: center; padding: 24px; }
+  .rotPhone { font-size: 72px; animation: rot 1.8s ease-in-out infinite; }
+  .rotText { font-family: Anton, sans-serif; font-size: 30px; letter-spacing: 2px; color: #ffd166; }
+  .rotSub { font-size: 14px; color: #d9c7b0; }
+}
+@keyframes rot { 0%, 20% { transform: rotate(0); } 50%, 80% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+
+/* HUD rearranged around the thumbs: radar top-left, stick bottom-left, buttons bottom-right */
+html.touch .radarWrap { left: calc(env(safe-area-inset-left) + 12px); top: 10px; bottom: auto; width: 112px; }
+html.touch #minimap { width: 112px; height: 112px; }
+html.touch #speed { left: calc(env(safe-area-inset-left) + 136px); top: 14px; bottom: auto; font-size: 18px; }
+html.touch .topRight { top: 8px; right: calc(env(safe-area-inset-right) + 14px); }
+html.touch .money { font-size: 24px; }
+html.touch .stars span { font-size: 20px; }
+html.touch .weaponBox { font-size: 14px; padding: 2px 8px; margin-bottom: 2px; }
+html.touch #weaponIcon { font-size: 20px; }
+html.touch .moneyDelta { font-size: 18px; height: 20px; }
+html.touch #toast { top: 62px; font-size: 13px; white-space: normal; max-width: 70vw; text-align: center; }
+html.touch #zone { right: auto; left: 50%; transform: translateX(-50%); bottom: auto; top: 96px; font-size: 26px; }
+html.touch #zone.show { animation-name: zoneTouch; }
+@keyframes zoneTouch { 0% { opacity: 0; } 12%, 75% { opacity: 1; } 100% { opacity: 0; } }
+html.touch #prompt { bottom: auto; top: 58%; font-size: 17px; }
+html.touch #indicators { bottom: 74px; gap: 150px; font-size: 30px; }
+
+#touchUI { position: fixed; inset: 0; z-index: 12; pointer-events: none; }
+#touchUI > * { pointer-events: auto; }
+#touchUI .tLook { position: absolute; top: 0; right: 0; bottom: 0; width: 55%; touch-action: none; }
+#touchUI .tStickZone { position: absolute; left: 0; bottom: 0; width: 45%; height: 70%; touch-action: none; }
+#touchUI .tStickHint { position: absolute; left: calc(env(safe-area-inset-left) + 46px); bottom: 40px; width: 104px; height: 104px; border-radius: 50%; border: 2px dashed rgba(255,255,255,.28);
+  display: grid; place-items: center; text-align: center; font: 600 11px/1.4 Inter, sans-serif; color: rgba(255,255,255,.55); pointer-events: none; }
+#touchUI .tStickZone.active .tStickHint { opacity: 0; }
+#touchUI .tStick { position: absolute; width: 124px; height: 124px; margin: -62px 0 0 -62px; border-radius: 50%; background: rgba(0,0,0,.28); border: 2px solid rgba(255,255,255,.35); pointer-events: none; }
+#touchUI .tKnob { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: rgba(255,200,90,.85); box-shadow: 0 2px 10px rgba(0,0,0,.5); }
+#touchUI button { touch-action: none; -webkit-tap-highlight-color: transparent; font-family: Anton, sans-serif; color: #fff; cursor: pointer; }
+#touchUI .tTop { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
+#touchUI .tSmall { min-width: 42px; height: 38px; padding: 0 10px; border-radius: 10px; border: 2px solid rgba(255,255,255,.35); background: rgba(0,0,0,.5); font-size: 16px; letter-spacing: 1px; }
+#touchUI .tCheat { color: #ffd166; font-size: 14px; }
+#touchUI .tCluster { position: absolute; right: calc(env(safe-area-inset-right) + 14px); bottom: 14px; display: grid; grid-template-columns: repeat(3, 66px); grid-auto-rows: 66px; gap: 10px; direction: rtl; }
+#touchUI .tBtn { width: 66px; height: 66px; border-radius: 50%; border: 2px solid rgba(255,255,255,.45); background: rgba(0,0,0,.45); font-size: 24px; line-height: 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; direction: ltr; box-shadow: 0 3px 10px rgba(0,0,0,.35); }
+#touchUI .tBtn small { font-size: 9px; letter-spacing: .5px; opacity: .85; }
+#touchUI .tBtn span { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+#touchUI .tBig { background: rgba(200,40,40,.6); border-color: rgba(255,160,160,.8); font-size: 30px; }
+#touchUI .tBtn.down, #touchUI .tSmall.down { background: rgba(255,170,40,.85); color: #000; transform: scale(.93); }
+#touchUI .tInd { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 8px; }
+#touchUI .tCtx { position: absolute; right: calc(env(safe-area-inset-right) + 248px); bottom: 96px; display: flex; flex-direction: column; gap: 10px; }
+#touchUI .tF { background: rgba(40,120,220,.7); border-color: #9cc8ff; font-size: 26px; }
+#touchUI .tG { background: rgba(230,160,30,.75); border-color: #ffe08a; font-size: 26px; }
+/* which buttons exist right now */
+#touchUI [class*="only-"], #touchUI .tF, #touchUI .tG { display: none !important; }
+#touchUI[data-mode="foot"] .only-foot, #touchUI[data-mode="car"] .only-road, #touchUI[data-mode="boat"] .only-water,
+#touchUI[data-mode="heli"] .only-heli, #touchUI.gun .only-gun, #touchUI.canF .tF, #touchUI.canG .tG { display: flex !important; }
+
+/* short landscape screens (phones): compact title, pause menu and shop */
+@media (max-height: 500px) {
+  #pause { padding: 8px 14px calc(8px + env(safe-area-inset-bottom)); gap: 8px; padding-left: calc(env(safe-area-inset-left) + 14px); padding-right: calc(env(safe-area-inset-right) + 14px); }
+  .pauseHead { gap: 10px; }
+  .pauseHead .pauseTitle { font-size: 28px; letter-spacing: 3px; }
+  .tab { font-size: 15px; padding: 4px 8px; }
+  .join.small { font-size: 16px; padding: 5px 14px 3px; }
+  .ghost { font-size: 15px; padding: 4px 12px; }
+  .mapLegend { display: none; }
+  .mapHelp { font-size: 11px; }
+  .settingsGrid { grid-template-columns: 150px 1fr 40px; gap: 10px 12px; font-size: 13px; }
+  .cheatList { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; }
+  .cheat code { font-size: 16px; }
+  .cheat div { font-size: 11px; }
+  #cheatInput { font-size: 18px; padding: 6px 10px; }
+  .controlsGrid { font-size: 13px; }
+  #shop { right: calc(env(safe-area-inset-right) + 12px); max-height: calc(100vh - 20px); padding: 10px; gap: 6px; width: min(340px, 48vw); }
+  #shopTitle { font-size: 20px; }
+  .shopItem { padding: 6px 8px; font-size: 13px; }
+  .menu { bottom: 17vh; }
+  .join { font-size: 24px; padding: 8px 24px 6px; }
+  .menuItem { font-size: 17px; }
+  .logo { top: 10vh; }
+  .deadText { font-size: 64px; }
+}

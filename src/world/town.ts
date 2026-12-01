@@ -311,14 +311,22 @@ export function buildTown(scene: Scene): Town {
   // asphalt tiles on land cells; one sculpted beach mesh around them (sloping into the sea)
   const sandTile = mat("sandTile", "#f1dcb0", dirtTexture(scene, mulberry32(3)));
   const cellSpan = (k: number) => [k === 0 ? -HALF : blockMin(k) - ROAD / 2, k === N - 1 ? HALF : blockMin(k) + BLOCK + ROAD / 2];
+  const groundTiles: Mesh[] = [];
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
     if (CELLS[i][j] !== "land") continue;
     const [x0, x1] = cellSpan(i), [z0, z1] = cellSpan(j);
     const g = MeshBuilder.CreateGround("ground", { width: x1 - x0, height: z1 - z0 }, scene);
     g.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
     g.material = asphalt; g.checkCollisions = true; g.receiveShadows = true; g.isPickable = true;
-    colliders.push(g);
+    colliders.push(g); groundTiles.push(g);
     rects.push({ minX: x0, maxX: x1, minZ: z0, maxZ: z1, kind: "road" });
+  }
+  // the tiles stay as (invisible) colliders; one merged copy draws them all (was ~80 draw calls a frame)
+  const groundVis = Mesh.MergeMeshes(groundTiles.map((g) => g.clone("groundVisPart")), true, true);
+  if (groundVis) {
+    groundVis.name = "groundVis"; groundVis.material = asphalt; groundVis.receiveShadows = true;
+    groundVis.isPickable = false; groundVis.checkCollisions = false; groundVis.freezeWorldMatrix();
+    for (const g of groundTiles) { g.isVisible = false; g.freezeWorldMatrix(); }
   }
   buildBeach();
   function buildBeach() {

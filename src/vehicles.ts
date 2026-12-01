@@ -4,6 +4,7 @@ import {
   StandardMaterial, TransformNode, Vector3, Vector4,
 } from "@babylonjs/core";
 import "@babylonjs/loaders/glTF";
+import { asset } from "./assets";
 
 export type VehicleKind = "auto" | "car_small" | "car_sedan" | "suv" | "taxi" | "police" | "truck" | "motorcycle" | "scooter" | "supercar" | "boat" | "jetski" | "heli";
 export type VClass = "car" | "bike" | "auto" | "truck" | "boat" | "heli";
@@ -86,14 +87,6 @@ function principalYaw(root: TransformNode) {
   return yaw;
 }
 
-async function exists(url: string) {
-  try {
-    const r = await fetch(url, { method: "HEAD" });
-    // the dev server answers unknown paths with index.html, so check the type too
-    return r.ok && !(r.headers.get("content-type") ?? "").includes("html");
-  } catch { return false; }
-}
-
 type Variant = { c: AssetContainer; yaw: number; real: boolean; file: string };
 
 export class VehicleLibrary {
@@ -106,14 +99,14 @@ export class VehicleLibrary {
     const kinds = Object.keys(SPECS) as VehicleKind[];
     let done = 0;
     await Promise.all(kinds.map(async (k) => {
-      const list: Variant[] = [];
-      for (const r of REAL[k]) {
-        if (!(await exists(r.file))) continue;
-        try { list.push({ c: await LoadAssetContainerAsync(r.file, this.scene), yaw: r.yaw ?? 0, real: true, file: r.file }); }
-        catch (e) { console.warn("[vehicles] realistic model failed", r.file, e); }
-      }
+      // all variants of a kind load in parallel; a missing/broken file just falls back to the low-poly model
+      const loaded = await Promise.all(REAL[k].map(async (r): Promise<Variant | null> => {
+        try { return { c: await LoadAssetContainerAsync(asset(r.file), this.scene), yaw: r.yaw ?? 0, real: true, file: r.file }; }
+        catch (e) { console.warn("[vehicles] realistic model failed", r.file, e); return null; }
+      }));
+      const list = loaded.filter((v): v is Variant => !!v);
       if (!list.length && SPECS[k].file) {
-        try { list.push({ c: await LoadAssetContainerAsync(SPECS[k].file!, this.scene), yaw: SPECS[k].yaw ?? 0, real: false, file: SPECS[k].file! }); }
+        try { list.push({ c: await LoadAssetContainerAsync(asset(SPECS[k].file!), this.scene), yaw: SPECS[k].yaw ?? 0, real: false, file: SPECS[k].file! }); }
         catch (e) { console.warn("[vehicles] failed", k, e); }
       }
       this.variants.set(k, list);

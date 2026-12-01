@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Downloads the realistic Indian vehicle models (CC-BY, Sketchfab) into public/assets/vehicles/real/.
+// Downloads the realistic Indian vehicle models (CC-BY, Sketchfab) into assets-src/vehicles/real/ (originals).
+// Then run `npm run assets:optimize` to build the compressed copies the game loads (public/assets).
 // The game picks them up automatically on the next reload (falls back to low-poly models if missing).
 //
 //   SKETCHFAB_API_TOKEN=xxxx node scripts/download-vehicles.mjs
@@ -41,7 +42,7 @@ if (!token) {
   console.error("Set SKETCHFAB_API_TOKEN (free: sketchfab.com -> Settings -> Password & API).");
   process.exit(1);
 }
-const dir = path.join("public", "assets", "vehicles", "real");
+const dir = path.join("assets-src", "vehicles", "real");
 fs.mkdirSync(dir, { recursive: true });
 
 let ok = 0;
@@ -61,10 +62,10 @@ for (const m of MODELS) {
 }
 
 // credits (CC-BY requires attribution)
-const credits = path.join("public", "assets", "CREDITS.md");
+const credits = path.join("assets-src", "CREDITS.md");
 const block = ["<!-- realistic-vehicles -->", "## Realistic models (Sketchfab, CC Attribution 4.0 / Free Standard)", "| File | Model | Author |", "|---|---|---|",
   ...MODELS.map((m) => `| ${path.posix.normalize(`vehicles/real/${m.out}.glb`)} | [${m.name}](https://sketchfab.com/3d-models/${m.uid}) | ${m.author} |`), "<!-- /realistic-vehicles -->"].join("\n");
 let txt = fs.existsSync(credits) ? fs.readFileSync(credits, "utf8") : "# Asset credits\n";
 txt = txt.includes("<!-- realistic-vehicles -->") ? txt.replace(/<!-- realistic-vehicles -->[\s\S]*<!-- \/realistic-vehicles -->/, block) : `${txt.trimEnd()}\n\n${block}\n`;
 fs.writeFileSync(credits, txt);
-console.log(`\n${ok}/${MODELS.length} models ready in ${dir}. Reload the game.`);
+console.log(`\n${ok}/${MODELS.length} models ready in ${dir}. Run 'npm run assets:optimize', then reload the game.`);

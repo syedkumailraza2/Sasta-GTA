@@ -38,6 +38,8 @@ export class Shops {
   private t = 0;
   private cooldown = 0;
   onClose: () => void = () => {};
+  /** shop UI took over: release the mouse (desktop) / hide the touch controls (phones) */
+  onOpen: () => void = () => { if (document.pointerLockElement) document.exitPointerLock(); };
 
   constructor(private w: World, private player: Player, private look: PlayerLook, private owned: Set<string>, private spawnVehicle: (kind: VehicleKind, x: number, z: number, heading: number) => void) {
     this.committed = { ...look.current };
@@ -182,7 +184,7 @@ export class Shops {
     this.committed = { ...this.look.current }; this.preview = { ...this.committed };
     const pl = this.player;
     pl.frozen = true; pl.position.x = s.x; pl.position.z = s.z; pl.vel.setAll(0); pl.facing = s.rot; pl.char.root.rotation.y = s.rot;
-    if (document.pointerLockElement) document.exitPointerLock();
+    this.onOpen();
     $("shopTitle").textContent = s.name;
     $("shop").classList.remove("hidden");
     $("hud").classList.add("shopping");

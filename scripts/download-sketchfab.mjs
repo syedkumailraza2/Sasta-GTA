@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Downloads approved Sketchfab models as GLB into assets/<category>/.
+// Downloads approved Sketchfab models as GLB into assets-src/<category>/ (then run `npm run assets:optimize`).
 // Usage:
 //   SKETCHFAB_API_TOKEN=xxxx node scripts/download-sketchfab.mjs picks.json
 // picks.json = the JSON copied from asset-review/index.html ("Copy my picks").
@@ -19,7 +19,7 @@ const credits = [];
 
 for (const p of picks) {
   const slug = p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50);
-  const outDir = path.join('assets', dirFor[p.cat] || 'misc');
+  const outDir = path.join('assets-src', dirFor[p.cat] || 'misc');
   const out = path.join(outDir, `${slug}-${p.uid.slice(0, 6)}.glb`);
   fs.mkdirSync(outDir, { recursive: true });
   credits.push(`- "${p.name}" by ${p.author} (${p.license}) - ${p.url}`);
@@ -37,6 +37,6 @@ for (const p of picks) {
   console.log('  ->', out);
 }
 
-fs.mkdirSync('assets', { recursive: true });
-fs.writeFileSync('assets/CREDITS.md', `# Asset credits\n\n${credits.join('\n')}\n`);
-console.log('wrote assets/CREDITS.md');
+fs.mkdirSync('assets-src', { recursive: true });
+fs.writeFileSync('assets-src/CREDITS.md', `# Asset credits\n\n${credits.join('\n')}\n`);
+console.log('wrote assets-src/CREDITS.md');

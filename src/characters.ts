@@ -1,8 +1,9 @@
 import {
-  AbstractMesh, AnimationGroup, AssetContainer, Color3, LoadAssetContainerAsync, Material, Matrix, PBRMaterial, Quaternion, Scene,
+  AbstractMesh, AnimationGroup, AssetContainer, Color3, Frustum, LoadAssetContainerAsync, Material, Matrix, PBRMaterial, Plane, Quaternion, Scene,
   TransformNode, Vector3,
 } from "@babylonjs/core";
 import "@babylonjs/loaders/glTF";
+import { asset } from "./assets";
 
 export type CharKind = "player" | "business" | "beach" | "casual" | "punk" | "woman1" | "woman2" | "cow";
 
@@ -32,6 +33,9 @@ const FUZZY: Record<string, RegExp> = {
   idle: /idle|stand|breath/i, walk: /walk/i, run: /run|gallop|trot/i, eat: /eat|graz/i,
   headbutt: /attack|headbutt|butt|charge/i, hit: /hit|damage|hurt/i, death: /death|die|dead/i,
 };
+/** characters further than this from the camera aren't drawn (they're a few pixels tall in the haze) */
+const CULL_DIST = 130;
+
 export type AnimName = keyof typeof HUMAN_CLIPS | keyof typeof COW_CLIPS;
 
 export const SKIN_TONES = ["#8d5524", "#a0662f", "#7a4a26", "#b07a4f", "#6b3f22", "#c68e5c", "#5e3a1e"];
@@ -41,7 +45,30 @@ export class CharacterLibrary {
   private containers = new Map<CharKind, AssetContainer>();
   /** per-kind bind-pose height & foot offset, measured once at load */
   private norms = new Map<CharKind, { h: number; minY: number }>();
-  constructor(private scene: Scene) {}
+  /** every live character, for the per-frame visibility cull below */
+  private live = new Set<Character>();
+  constructor(private scene: Scene) {
+    // Skinned meshes keep bind-pose bounds, so they can't use Babylon's per-mesh frustum culling (heads/limbs
+    // vanished up close) and are always "active". Cull whole characters ourselves instead: one bounding sphere
+    // per person against the camera frustum, plus a distance limit. Hidden characters also skip skinning.
+    const planes: Plane[] = Array.from({ length: 6 }, () => new Plane(0, 0, 0, 0));
+    const c = new Vector3();
+    scene.onBeforeActiveMeshesEvaluationObservable.add(() => {
+      const cam = scene.activeCamera;
+      if (!cam) return;
+      Frustum.GetPlanesToRef(cam.getTransformationMatrix(), planes);
+      const eye = cam.globalPosition;
+      for (const ch of this.live) {
+        if (ch.kind === "player") continue;
+        const p = ch.root.getAbsolutePosition();
+        c.set(p.x, p.y + 0.9, p.z);
+        const r = ch.kind === "cow" ? 2.2 : 1.6;
+        let vis = Vector3.DistanceSquared(c, eye) < CULL_DIST * CULL_DIST;
+        if (vis) for (const pl of planes) if (pl.dotCoordinate(c) < -r) { vis = false; break; }
+        ch.culled = !vis;
+      }
+    });
+  }
 
   /** realistic cows (Sketchfab) used instead of the low-poly one when downloaded; yaw fixes the facing */
   static REAL_COWS: { file: string; yaw: number }[] = [{ file: "assets/animals/cow_farm.glb", yaw: 0 }, { file: "assets/animals/cow_zebu.glb", yaw: 0 }];
@@ -49,22 +76,19 @@ export class CharacterLibrary {
 
   async load(kinds: CharKind[], onProgress?: (f: number) => void) {
     let done = 0;
-    if (kinds.includes("cow")) {
-      for (const rc of CharacterLibrary.REAL_COWS) {
-        try {
-          const r = await fetch(rc.file, { method: "HEAD" });
-          if (!r.ok || (r.headers.get("content-type") ?? "").includes("html")) continue;
-          const c = await LoadAssetContainerAsync(rc.file, this.scene);
-          const pr = c.instantiateModelsToScene((n) => `probe_${n}`, false, { doNotInstantiate: true });
-          const root = pr.rootNodes[0]; root.computeWorldMatrix(true);
-          const { min, max } = root.getHierarchyBoundingVectors(true);
-          pr.animationGroups.forEach((g) => g.dispose()); pr.rootNodes.forEach((n) => n.dispose());
-          this.realCows.push({ c, yaw: rc.yaw, norm: { h: Math.max(0.01, max.y - min.y), minY: min.y } });
-        } catch (e) { console.warn("[cow] realistic model failed", rc.file, e); }
-      }
-    }
+    // realistic cows load alongside the character rigs (not before them)
+    const cows = !kinds.includes("cow") ? Promise.resolve() : Promise.all(CharacterLibrary.REAL_COWS.map(async (rc) => {
+      try {
+        const c = await LoadAssetContainerAsync(asset(rc.file), this.scene);
+        const pr = c.instantiateModelsToScene((n) => `probe_${n}`, false, { doNotInstantiate: true });
+        const root = pr.rootNodes[0]; root.computeWorldMatrix(true);
+        const { min, max } = root.getHierarchyBoundingVectors(true);
+        pr.animationGroups.forEach((g) => g.dispose()); pr.rootNodes.forEach((n) => n.dispose());
+        return { c, yaw: rc.yaw, norm: { h: Math.max(0.01, max.y - min.y), minY: min.y } };
+      } catch (e) { console.warn("[cow] realistic model failed", rc.file, e); return null; }
+    })).then((list) => { for (const r of list) if (r) this.realCows.push(r); });
     await Promise.all(kinds.map(async (k) => {
-      const c = await LoadAssetContainerAsync(FILES[k], this.scene);
+      const c = await LoadAssetContainerAsync(asset(FILES[k]), this.scene);
       const probe = c.instantiateModelsToScene((n) => `probe_${n}`, false, { doNotInstantiate: true });
       const pr = probe.rootNodes[0];
       pr.computeWorldMatrix(true);
@@ -75,6 +99,7 @@ export class CharacterLibrary {
       this.containers.set(k, c);
       onProgress?.(++done / kinds.length);
     }));
+    await cows;
   }
 
   spawn(kind: CharKind, opts: { height?: number; tint?: Record<string, string>; name?: string } = {}) {
@@ -115,7 +140,10 @@ export class CharacterLibrary {
       }
       if (m instanceof PBRMaterial) { m.metallic = 0; m.roughness = 0.85; }
     }
-    return new Character(kind, holder, meshes, inst.animationGroups, kind === "cow" ? COW_CLIPS : HUMAN_CLIPS);
+    const ch = new Character(kind, holder, meshes, inst.animationGroups, kind === "cow" ? COW_CLIPS : HUMAN_CLIPS);
+    this.live.add(ch);
+    ch.onDispose = () => this.live.delete(ch);
+    return ch;
   }
 
   /** Random desi-ish outfit for a pedestrian. */
@@ -377,6 +405,16 @@ export class Character {
     return this.root.getDescendants(false, (n) => n.name.endsWith(name)) as TransformNode[];
   }
 
+  private _culled = false;
+  /** set every frame by CharacterLibrary: off-screen or far away. Uses isVisible so it never fights setVisible/looks. */
+  set culled(c: boolean) {
+    if (c === this._culled) return;
+    this._culled = c;
+    for (const m of this.meshes) m.isVisible = !c;
+  }
+  get culled() { return this._culled; }
+  onDispose: () => void = () => {};
+
   private hidden = false;
   setVisible(v: boolean) {
     if (this.hidden === !v) return;
@@ -388,6 +426,7 @@ export class Character {
   }
 
   dispose() {
+    this.onDispose();
     this.groups.forEach((g) => g.dispose());
     this.root.dispose(false, true);
   }

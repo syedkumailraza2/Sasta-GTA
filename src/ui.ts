@@ -2,6 +2,7 @@ import type { Settings } from "./settings";
 import type { Minimap, Blip } from "./minimap";
 import type { Cheat } from "./cheats";
 import { WEAPONS, type WeaponId } from "./weapons";
+import { IS_TOUCH } from "./device";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -77,37 +78,59 @@ export class PauseMenu {
     private getPlayer: () => { x: number; z: number; yaw: number; blips: Blip[] },
     private onWaypoint: (p: { x: number; z: number } | null) => void,
     cheats: Cheat[],
+    /** activate a typed cheat; false = no such code */
+    private onCheat: (code: string) => boolean,
   ) {
     document.querySelectorAll<HTMLButtonElement>(".tab").forEach((b) => b.addEventListener("click", () => this.show(b.dataset.tab!)));
     this.buildSettings();
-    $("cheatList").innerHTML = cheats.map((c) => `<div class="cheat"><code>${c.code}</code><div></div></div>`).join("");
+    $("cheatList").innerHTML = cheats.map((c) => `<button type="button" class="cheat"><code>${c.code}</code><div></div></button>`).join("");
     $("cheatList").querySelectorAll(".cheat div").forEach((d, i) => (d.textContent = cheats[i].desc));
-    // map interactions
+    // cheat box: type a code (or tap one from the list to fill it in) and press CHALAO / Enter
+    const field = $<HTMLInputElement>("cheatInput"), msg = $("cheatMsg");
+    $("cheatList").querySelectorAll<HTMLElement>(".cheat").forEach((el, i) => el.addEventListener("click", () => { field.value = cheats[i].code; field.focus(); }));
+    $("cheatForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!field.value.trim()) return;
+      if (this.onCheat(field.value)) { field.value = ""; msg.textContent = ""; field.blur(); }
+      else { msg.textContent = "❌ Galat code! Neeche list dekho."; field.select(); }
+    });
+    field.addEventListener("input", () => (msg.textContent = ""));
+    // map interactions (pointer events: mouse and touch alike)
     const big = this.big;
-    big.addEventListener("mousedown", (e) => { this.drag = { x: e.clientX, y: e.clientY, moved: false }; });
-    window.addEventListener("mousemove", (e) => {
+    big.addEventListener("pointerdown", (e) => { if (e.button === 0) { this.drag = { x: e.clientX, y: e.clientY, moved: false }; big.setPointerCapture(e.pointerId); } else if (e.button === 2) this.onWaypoint(null); });
+    big.addEventListener("pointermove", (e) => {
       if (!this.drag || !this.open) return;
       const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y;
-      if (Math.abs(dx) + Math.abs(dy) > 4) this.drag.moved = true;
+      if (Math.abs(dx) + Math.abs(dy) > (e.pointerType === "touch" ? 10 : 4)) this.drag.moved = true; // fingers jitter
       if (this.drag.moved) {
         const a = this.map.screenToWorld(big, 0, 0), b = this.map.screenToWorld(big, dx * devicePixelRatio, dy * devicePixelRatio);
         this.map.pan(a.x - b.x, a.z - b.z);
         this.drag.x = e.clientX; this.drag.y = e.clientY;
       }
     });
-    window.addEventListener("mouseup", (e) => {
+    big.addEventListener("pointerup", (e) => {
       if (!this.drag || !this.open) { this.drag = null; return; }
       const wasDrag = this.drag.moved; this.drag = null;
-      if (wasDrag || e.target !== big) return;
+      if (wasDrag) return;
       const r = big.getBoundingClientRect();
-      if (e.button === 2) { this.onWaypoint(null); return; }
       const p = this.map.screenToWorld(big, (e.clientX - r.left) * devicePixelRatio, (e.clientY - r.top) * devicePixelRatio);
       this.onWaypoint(p);
     });
+    big.addEventListener("pointercancel", () => (this.drag = null));
     big.addEventListener("contextmenu", (e) => e.preventDefault());
     big.addEventListener("wheel", (e) => { e.preventDefault(); this.map.zoomBy(e.deltaY < 0 ? 1.2 : 1 / 1.2); }, { passive: false });
-    window.addEventListener("keydown", (e) => { if (this.open && e.code === "KeyC") { const p = this.getPlayer(); this.map.centerOn(p.x, p.z); } });
+    const centre = () => { const p = this.getPlayer(); this.map.centerOn(p.x, p.z); };
+    // buttons for touch screens (no scroll wheel / right click / C key)
+    document.querySelectorAll<HTMLButtonElement>(".mapBtns button").forEach((b) => b.addEventListener("click", () => {
+      const z = b.dataset.z;
+      if (z === "in") this.map.zoomBy(1.4); else if (z === "out") this.map.zoomBy(1 / 1.4);
+      else if (z === "me") centre(); else if (z === "clear") this.onWaypoint(null);
+    }));
+    window.addEventListener("keydown", (e) => { if (this.open && e.code === "KeyC" && !(e.target instanceof HTMLInputElement)) centre(); });
   }
+
+  /** open on the cheats tab with the text box focused (phones: brings up the keyboard) */
+  focusCheat() { this.show("cheats"); const f = $<HTMLInputElement>("cheatInput"); f.focus(); }
 
   show(tab: string) {
     this.tab = tab;
@@ -143,7 +166,7 @@ export class PauseMenu {
       ["range", "voice", "Desi dialogues", 0, 1, 0.05],
       ["range", "ambience", "City noise", 0, 1, 0.05],
       ["sec", "CONTROLS"],
-      ["range", "sensitivity", "Mouse sensitivity", 0.2, 3, 0.1],
+      ["range", "sensitivity", IS_TOUCH ? "Look sensitivity" : "Mouse sensitivity", 0.2, 3, 0.1],
       ["check", "invertY", "Invert mouse Y"],
       ["sec", "GRAPHICS"],
       ["check", "shadows", "Shadows"],

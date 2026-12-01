@@ -304,9 +304,9 @@ export class Player extends Actor {
 
     let mx = 0, mz = 0, running = false;
     if (input && !this.dead && !this.frozen) {
-      mz = (input.down("KeyW") || input.down("ArrowUp") ? 1 : 0) - (input.down("KeyS") || input.down("ArrowDown") ? 1 : 0);
-      mx = (input.down("KeyD") || input.down("ArrowRight") ? 1 : 0) - (input.down("KeyA") || input.down("ArrowLeft") ? 1 : 0);
-      running = input.down("ShiftLeft") || input.down("ShiftRight");
+      mz = input.axisY();
+      mx = input.axisX();
+      running = input.down("ShiftLeft") || input.down("ShiftRight") || input.stickRun;
       if (input.pressed("Space")) this.jumpBuffer = 0.15;
       // weapons: hold E for the wheel
       const wpn = WEAPONS[this.weapon];
@@ -385,9 +385,10 @@ export class Player extends Actor {
     const v = this.vehicle!;
     const c = { throttle: 0, brake: 0, steer: 0, handbrake: false };
     if (input) {
-      c.throttle = input.down("KeyW") || input.down("ArrowUp") ? 1 : 0;
-      c.brake = input.down("KeyS") || input.down("ArrowDown") ? 1 : 0;
-      c.steer = (input.down("KeyD") || input.down("ArrowRight") ? 1 : 0) - (input.down("KeyA") || input.down("ArrowLeft") ? 1 : 0);
+      const ay = input.axisY();
+      c.throttle = Math.max(0, ay);
+      c.brake = Math.max(0, -ay);
+      c.steer = input.axisX();
       c.handbrake = input.down("Space");
       if (input.pressed("KeyH") && v.cls !== "heli") this.w.audio.horn(v, { volume: 0.9 });
       if (v.cls !== "heli" && v.cls !== "boat") {
@@ -402,8 +403,9 @@ export class Player extends Actor {
       const fc = { lift: 0, forward: 0, yaw: 0 };
       if (input) {
         fc.lift = (input.down("Space") ? 1 : 0) - (input.down("ShiftLeft") || input.down("ShiftRight") ? 1 : 0);
-        fc.forward = (input.down("KeyW") || input.down("ArrowUp") ? 1 : 0) - (input.down("KeyS") || input.down("ArrowDown") ? 0.5 : 0);
-        fc.yaw = (input.down("KeyD") || input.down("ArrowRight") ? 1 : 0) - (input.down("KeyA") || input.down("ArrowLeft") ? 1 : 0);
+        const ay = input.axisY();
+        fc.forward = ay > 0 ? ay : ay * 0.5;
+        fc.yaw = input.axisX();
       }
       v.fly(dt, fc, true);
       this.loopSnd?.setVolume(0.25 + v.rotorSpin * 0.45);

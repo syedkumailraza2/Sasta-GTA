@@ -29,6 +29,20 @@ npm run dev        # game:          http://localhost:5173
 | M | map: click to set a waypoint (GPS route shows on the radar), right-click to clear |
 | Esc | pause: Map / Settings (volumes, sensitivity, invert Y, shadows, post-FX) / Cheats / Controls |
 
+### On phones and tablets
+The game is played in landscape. In portrait it asks you to rotate, and on Android it goes fullscreen and locks to landscape when you tap Join.
+| Touch | Action |
+|---|---|
+| Left side | joystick (appears under your thumb): walk, push all the way to run; in vehicles it steers and accelerates |
+| Right side | drag to look around |
+| 👊 / 🖐️ / ⤒ / ⇄ | attack (hold to keep firing the katta) / slap / jump / next weapon |
+| F (blue) | appears near a vehicle or shop: get in / walk in; in a vehicle: get out |
+| ₹ (gold) | appears when the kinnar asks for shagun |
+| In vehicles | BRAKE (handbrake), HORN, ◀ ⚠ ▶ indicators; helicopter: ▲ up / ▼ down |
+| ❚❚ / 🗺️ / ⌨️ CHEAT | pause / map (tap to set a waypoint, ＋ － ◎ ✕ buttons) / cheat code box |
+
+Phones start with lighter settings (shadows and post-FX off, fewer people and cars, lower render resolution). You can turn effects back on in Settings. To try the touch controls on a desktop, open the game with `?touch=1`.
+
 ## Gameplay
 - **Combat:** hits cause blood spatter and hit text. People flee, or fight back if they're brave. Knocked-out people drop ₹ notes; collecting them plays "paisa hi paisa hoga" (₹400+ plays "money follows").
 - **Wanted level (1-5 stars):** hitting people adds stars. Police on foot with lathis show up from 1 star, police cars from 3. Stars decay once the cops lose sight of you; the stars blink while that's happening.
@@ -44,7 +58,9 @@ About 30-40 s into play, then every 1-2 minutes, a kinnar walks up (or comes to 
 
 Wanted levels escalate: 1★ one or two constables with lathis, 2★ a police jeep, 3★ more cops and jeeps, 4★ cops open fire with pistols, 5★ the army (rifles, Fauji jeeps) plus a police helicopter that circles you with a spotlight and a door gunner. Barber shops and clothes shops show as blue/pink squares on the map; purchases and your look are saved in the browser. People talk to each other (Hindi speech bubbles + voice), react in Hindi when you bump into them, and ride bikes. Touch a cow and you get 4 stars.
 
-## Cheats (type while playing)
+## Cheats
+Type a code while playing, or enter it in the box under Pause → CHEATS (on phones: the ⌨️ CHEAT button). Case and spaces don't matter.
+
 `SUPERCAR` `UDANKHATOLA` `PAISAHIPAISA` `AMMAKAPYAR` `JUGAAD` `THULLAHATAO` (bribe: costs ₹100, "Sahab, kuch le-de kar jaane do!") `BADHAI` (call the kinnar) `BHAUKAAL` `AUTOWALA` `NETAJI` `BULLETRAJA` `SCOOTYPEP` `GAUMATA` `BADASIR` `CHANDRAYAAN` `CHAIBREAK` `AMARHOON` `USAINBOLT` `TUNAKTUNAK`
 
 ## Code map
@@ -58,19 +74,38 @@ Wanted levels escalate: 1★ one or two constables with lathis, 2★ a police je
 | `src/weapons.ts`, `fx.ts`, `pickups.ts` | weapon meshes & stats, blood & floating text, ₹/chai/weapon pickups |
 | `src/nav.ts`, `minimap.ts`, `ui.ts` | road-graph A* & lanes, radar + full map, HUD & pause menu |
 | `src/audio.ts` | clips, meme voice lines, procedural desi title music & city ambience |
+| `src/device.ts`, `touch.ts` | phone detection (`?touch=1` to force), on-screen joystick/buttons/look feeding `Input` |
+| `src/assets.ts` | asset URLs (local or R2 via `VITE_ASSET_BASE_URL`), meshopt decoder setup |
+| `scripts/optimize-assets.mjs`, `upload-r2.mjs` | build `public/assets` from `assets-src`, upload them to R2 |
 
-See `public/assets/CREDITS.md` for asset licences. The meme sound clips are copyrighted: they're fine for a private build, but replace them before publishing.
+See `assets-src/CREDITS.md` for asset licences. The meme sound clips are copyrighted: they're fine for a private build, but replace them before publishing.
+
+## Assets
+
+- `assets-src/`: the original models and sounds (as downloaded). Not deployed.
+- `public/assets/`: optimized copies the game actually loads, built by `npm run assets:optimize` (textures shrunk to WebP, heavy vehicles simplified, plain-colour materials merged into a palette, geometry meshopt-compressed). They total 173 MB → 21 MB. Re-run it after adding or replacing anything in `assets-src/`.
+
+### Hosting the assets on Cloudflare R2
+
+1. In the Cloudflare dashboard create an R2 bucket (e.g. `sasta-gta`) and give it public access, either through the `r2.dev` subdomain or a custom domain (Bucket → Settings → Public access).
+2. Create an R2 API token (R2 → Manage API tokens). Use **Object Read & Write** for uploads, or **Admin Read & Write** if the script should also set CORS.
+3. Copy `.env.example` to `.env.local` and fill in the `R2_*` values.
+4. Run `npm run assets:upload -- --cors`. It uploads `public/assets` to `<bucket>/v1/assets/…` (skipping unchanged files) and allows `R2_CORS_ORIGINS` to load them. Plain `npm run assets:upload` skips the CORS step; you can also set CORS in the dashboard (GET/HEAD from your site origin).
+5. Set `VITE_ASSET_BASE_URL=<public bucket URL>/v1` (in Vercel's Environment Variables, and in `.env.local` if you want dev to use R2 too).
+
+With `VITE_ASSET_BASE_URL` set, `npm run build` leaves every model and sound out of `dist/`, so the website deploys only code. Uploaded files are cached for a year. When assets change, upload to a new `R2_PREFIX` (`v2`…) and update `VITE_ASSET_BASE_URL`.
 
 ## Deploying (Vercel)
 
 Framework preset **Vite**, build `npm run build`, output `dist`.
 
-Environment variables (Project → Settings → Environment Variables), both optional:
+Environment variables (Project → Settings → Environment Variables):
 
 | Variable | What it does |
 |---|---|
-| `VITE_GA_MEASUREMENT_ID` | Google Analytics 4 ID (`G-…`). Without it no analytics script is loaded. |
-| `VITE_SITE_URL` | Your custom domain, e.g. `https://sastagta.in`. If unset, the Vercel production domain is used for canonical / Open Graph / sitemap URLs. |
+| `VITE_ASSET_BASE_URL` | R2 public URL + prefix, e.g. `https://assets.sastagta.in/v1`. Models and sounds load from there and aren't deployed with the site. Without it they're bundled into the deploy. |
+| `VITE_GA_MEASUREMENT_ID` | Optional. Google Analytics 4 ID (`G-…`). Without it no analytics script is loaded. |
+| `VITE_SITE_URL` | Optional. Your custom domain, e.g. `https://sastagta.in`. If unset, the Vercel production domain is used for canonical / Open Graph / sitemap URLs. |
 
 SEO: title/description, Open Graph + Twitter cards (`public/og-image.jpg`), JSON-LD `VideoGame` schema, web manifest + icons, and `robots.txt` / `sitemap.xml` generated at build time (see `vite.config.ts`).
 
