@@ -1,8 +1,18 @@
-import { Grid } from "./grid";
-import {
-  AssetContainer, InstancedMesh, Color3, DynamicTexture, LoadAssetContainerAsync, Material, Mesh, MeshBuilder, PBRMaterial, Ray, Scene,
-  StandardMaterial, TransformNode, Vector3, Vector4,
-} from "@babylonjs/core";
+import { Grid, collideNear } from "./grid";
+import { AssetContainer } from "@babylonjs/core/assetContainer";
+import { InstancedMesh } from "@babylonjs/core/Meshes/instancedMesh";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
+import { Material } from "@babylonjs/core/Materials/material";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { Ray } from "@babylonjs/core/Culling/ray";
+import { Scene } from "@babylonjs/core/scene";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { Vector3, Vector4 } from "@babylonjs/core/Maths/math.vector";
 import "@babylonjs/loaders/glTF";
 import { asset } from "./assets";
 
@@ -486,6 +496,7 @@ export class Vehicle {
     }
     const before = this.body.position.clone();
     const disp = new Vector3(blocked ? 0 : f.x * dist, 0, blocked ? 0 : f.z * dist);
+    collideNear(this.body, this.spec.length / 2 + 2 + Math.abs(dist));
     this.body.moveWithCollisions(disp);
     if (Vehicle.clamp(this.body.position)) { this.speed *= -0.3; blocked = true; }
     const moved = this.body.position.subtract(before);
@@ -549,6 +560,7 @@ export class Vehicle {
     if (canFly) this.heading += c.yaw * s.turn * dt;
     const f = this.forward;
     const before = this.body.position.clone();
+    collideNear(this.body, this.spec.length / 2 + 2 + (Math.abs(this.speed) + Math.abs(this.vy)) * dt);
     this.body.moveWithCollisions(new Vector3(f.x * this.speed * dt, this.vy * dt, f.z * this.speed * dt));
     const p = this.body.position;
     // ground & ceiling & map bounds

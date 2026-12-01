@@ -1,7 +1,15 @@
-import {
-  AbstractMesh, AnimationGroup, AssetContainer, Color3, Frustum, LoadAssetContainerAsync, Material, Matrix, PBRMaterial, Plane, Quaternion, Scene,
-  TransformNode, Vector3,
-} from "@babylonjs/core";
+import { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
+import { AssetContainer } from "@babylonjs/core/assetContainer";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { Frustum } from "@babylonjs/core/Maths/math.frustum";
+import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
+import { Material } from "@babylonjs/core/Materials/material";
+import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { Plane } from "@babylonjs/core/Maths/math.plane";
+import { Scene } from "@babylonjs/core/scene";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import "@babylonjs/loaders/glTF";
 import { asset } from "./assets";
 
@@ -233,6 +241,12 @@ export class Character {
   locomotion(speed: number, walkSpeed: number, runSpeed: number, dt: number, airborne = false) {
     if (this.riding) return;
     this.time += dt;
+    // off-screen (culled by CharacterLibrary): nobody can see the pose, so don't evaluate any clip
+    if (this._culled) {
+      for (const k of ["idle", "walk", "run"] as const) { const g = this.groups.get(k); if (g?.isPlaying) g.pause(); }
+      if (this.action && !this.action.hold && this.time >= this.action.until) this.endAction();
+      return;
+    }
     const tw = { idle: 0, walk: 0, run: 0 };
     if (speed < 0.2) tw.idle = 1;
     else if (speed < walkSpeed + 0.3) { const t = Math.min(1, speed / walkSpeed); tw.idle = 1 - t; tw.walk = t; }

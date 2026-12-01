@@ -1,4 +1,11 @@
-import { AbstractMesh, Color3, Mesh, MeshBuilder, PBRMaterial, Scene, StandardMaterial, TransformNode } from "@babylonjs/core";
+import { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { Scene } from "@babylonjs/core/scene";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Character } from "./characters";
 
 /** What the hero looks like: hairstyle from the barber, clothes from the fashion shop. */

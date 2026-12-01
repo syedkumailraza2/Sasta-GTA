@@ -1,6 +1,8 @@
 import { Grid } from "./grid";
 import { HOLDS, type WeaponId } from "./weapons";
-import { Ray, TransformNode, Vector3 } from "@babylonjs/core";
+import { Ray } from "@babylonjs/core/Culling/ray";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Actor } from "./actor";
 import { CharacterLibrary, type Character, type CharKind } from "./characters";
 import { buildWeaponMesh } from "./weapons";

@@ -1,4 +1,4 @@
-import type { Vector3 } from "@babylonjs/core";
+import type { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { MapRect } from "./world/town";
 
 const PX = 1.5; // pixels per metre on the baked map

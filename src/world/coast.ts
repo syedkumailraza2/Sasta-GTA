@@ -1,6 +1,14 @@
-import {
-  AbstractMesh, Color3, DynamicTexture, LoadAssetContainerAsync, Mesh, MeshBuilder, Scene, StandardMaterial, TransformNode, Vector2, Vector3, VertexData,
-} from "@babylonjs/core";
+import { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
+import { Scene } from "@babylonjs/core/scene";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { Vector2, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { WaterMaterial } from "@babylonjs/materials/water";
 import "@babylonjs/loaders/glTF";
 import { asset } from "../assets";

@@ -1,4 +1,6 @@
-import { Color3, SpotLight, Vector3 } from "@babylonjs/core";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { SpotLight } from "@babylonjs/core/Lights/spotLight";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Vehicle, VehicleLibrary, type VehicleKind } from "./vehicles";
 import { astar, laneWaypoints, nearestNode, neighbours, nodePos, type Node } from "./nav";
 import type { World } from "./world";

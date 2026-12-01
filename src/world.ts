@@ -1,4 +1,5 @@
-import type { Scene, Vector3 } from "@babylonjs/core";
+import type { Scene } from "@babylonjs/core/scene";
+import type { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Audio } from "./audio";
 import type { CharacterLibrary } from "./characters";
 import type { Fx } from "./fx";

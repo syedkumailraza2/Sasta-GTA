@@ -81,7 +81,8 @@ sasta-gta/
 │   ├── audio.ts            ← Web Audio: clips, buses, 3D positioning, horns, engines, procedural music
 │   ├── voiceLines.ts       ← table of Hindi voice lines (key → Hindi + English text)
 │   ├── settings.ts         ← volume/graphics/mouse settings with localStorage persistence
-│   ├── grid.ts             ← spatial grid over colliders to make raycasts fast
+│   ├── grid.ts             ← spatial grid over colliders: fast raycasts + nearby-only collision lists (collideNear)
+│   ├── babylonFeatures.ts  ← Babylon feature modules the game relies on implicitly (collisions, picking, animations…)
 │   ├── analytics.ts        ← GA4 loader + `track()` helper
 │   ├── assets.ts           ← `asset(path)`: local path or R2 URL (VITE_ASSET_BASE_URL); meshopt decoder setup
 │   └── style.css           ← all UI styling (HUD, menus, title, shops, death screen)
@@ -285,13 +286,18 @@ Money, position and wanted level are **not** saved. Each session starts fresh ex
 
 - **Wanted escalation**: player hits a civilian → `npcs.hit()` → `wanted.crime()` → NPC and traffic managers read `wanted.level` each frame to decide how many cops, jeeps, soldiers or helicopters to send. Cops that can see you reset the cool-down timer.
 - **Pooling**: characters and vehicles are prewarmed during loading and reused (`giveBack`, `remove`) instead of being created mid-game. This avoids frame hitches from shader compiles and GLB instancing.
-- **Performance tricks**:
+- **Performance tricks** (measured: ~41 → ~73 FPS on desktop at a fixed resolution, CPU per frame 24 → ~14 ms):
+  - Collisions only test nearby colliders: `collideNear()` (grid.ts) sets Babylon's `surroundingMeshes` right before every `moveWithCollisions`. Babylon used to test each mover against all ~5000 meshes, which took a third of the CPU. Static colliders live in the grid; vehicle bodies are in `Grid.dynamic`. **Any new collidable mesh must be added to the grid** (or `Grid.dynamic` if it moves), or things will walk through it.
+  - Invisible static colliders are left out of Babylon's per-frame "what to draw" loop (`scene.getActiveMeshCandidates` in main.ts) and their matrices are frozen.
+  - Off-screen characters pause their animation clips.
+  - The shadow map redraws every other frame (cascade matrices update with it).
+  - Babylon is imported per module (`@babylonjs/core/Meshes/mesh`, …), never from the `@babylonjs/core` barrel, which halves the JS download. Implicit features are imported in `babylonFeatures.ts`.
   - Static mesh batching (`Batcher` in `town.ts`); the ground tiles also draw as one merged mesh.
   - The collider grid for raycasts.
   - No shadows from crowd NPCs or tiny pickups.
   - Per-character frustum and distance culling (130 m) in `CharacterLibrary`. Skinned meshes can't use Babylon's per-mesh culling, so hidden characters also skip skinning.
   - Instanced vehicles, props and chai pickups.
-  - Adaptive quality in the main loop: render resolution drops when FPS is below 45 and recovers above 57, then crowd size adjusts.
+  - Adaptive quality in the main loop: render resolution drops when FPS is below 45 (28 on phones) and recovers above 57 (50 on phones), then crowd size adjusts.
 
 ---
 

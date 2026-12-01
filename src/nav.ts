@@ -1,4 +1,4 @@
-import { Vector3 } from "@babylonjs/core";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { N, roadCenter, segmentLand } from "./world/town";
 
 /** The road network is a (N+1)x(N+1) grid of intersections joined by straight roads. */

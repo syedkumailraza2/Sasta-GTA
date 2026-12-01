@@ -1,5 +1,9 @@
-import { Grid } from "./grid";
-import { Mesh, MeshBuilder, Ray, Scene, Vector3 } from "@babylonjs/core";
+import { Grid, collideNear } from "./grid";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
+import { Ray } from "@babylonjs/core/Culling/ray";
+import { Scene } from "@babylonjs/core/scene";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Character } from "./characters";
 
 export const GRAVITY = 24;
@@ -62,6 +66,7 @@ export class Actor {
     this.vel.y -= GRAVITY * this.gravityScale * dt;
     const before = this.collider.position.clone();
     const disp = this.vel.scale(dt);
+    collideNear(this.collider, 2 + disp.length());
     this.collider.moveWithCollisions(disp);
     const moved = this.collider.position.subtract(before);
     let onGround = this.vel.y <= 0 && moved.y > disp.y + 1e-4;

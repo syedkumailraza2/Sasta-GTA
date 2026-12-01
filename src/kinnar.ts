@@ -1,5 +1,5 @@
 import { track } from "./analytics";
-import { Vector3 } from "@babylonjs/core";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Actor } from "./actor";
 import type { Character } from "./characters";
 import type { World } from "./world";

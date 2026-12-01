@@ -1,7 +1,16 @@
-import {
-  CascadedShadowGenerator, Color3, Color4, DefaultRenderingPipeline, DirectionalLight, Engine, FreeCamera,
-  HemisphericLight, ImageProcessingConfiguration, MeshBuilder, Scene, Vector3, AbstractMesh,
-} from "@babylonjs/core";
+import "./babylonFeatures";
+import { CascadedShadowGenerator } from "@babylonjs/core/Lights/Shadows/cascadedShadowGenerator";
+import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
+import { DefaultRenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline";
+import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
+import { Engine } from "@babylonjs/core/Engines/engine";
+import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
+import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
+import { ImageProcessingConfiguration } from "@babylonjs/core/Materials/imageProcessingConfiguration";
+import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
+import { Scene } from "@babylonjs/core/scene";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { SkyMaterial } from "@babylonjs/materials/sky";
 import "@babylonjs/loaders/glTF";
 import { buildTown, roadCenter, blockMin, BLOCK, BOUNDS, HALF, SHORE, N, coastline, isWater, inLandCell, outOfBounds, coastDist } from "./world/town";
@@ -17,7 +26,7 @@ import { CharacterLibrary } from "./characters";
 import { Fx } from "./fx";
 import { Wanted, type World } from "./world";
 import { NpcManager } from "./npc";
-import { VehicleLibrary } from "./vehicles";
+import { Vehicle, VehicleLibrary } from "./vehicles";
 import { TrafficManager } from "./traffic";
 import { Pickups } from "./pickups";
 import { Cheats, type Cheat } from "./cheats";
@@ -104,6 +113,7 @@ async function main() {
   createSea(scene, [sky]);
   town.colliders.push(...(await decorateBeach(scene)));
   Grid.current = new ColliderGrid(town.colliders);
+  Grid.dynamic = Vehicle.bodies; // moving colliders: checked by distance, not by grid cell
 
   setLoading("Sun, shadows aur dhool…", 25);
   await frame();
@@ -111,6 +121,9 @@ async function main() {
   csm.numCascades = 2; csm.shadowMaxZ = 110; csm.lambda = 0.85; csm.stabilizeCascades = true;
   csm.usePercentageCloserFiltering = true; csm.filteringQuality = CascadedShadowGenerator.QUALITY_MEDIUM;
   csm.darkness = 0.25; csm.bias = 0.003; csm.normalBias = 0.02;
+  // redraw the shadow map every other frame: measured ~0.85 ms/frame saved, and Babylon recomputes the cascade
+  // matrices only when the map redraws, so map and matrices always match (moving shadows trail by one frame)
+  csm.getShadowMap()!.refreshRate = 2;
   for (const m of town.meshes) csm.addShadowCaster(m);
   // dynamic things (characters, vehicles, pickups) cast shadows as they spawn
   const noShadow = /collider|actor|veh\d|splat|^ft$|^pl$|skyBox|solid|bound|ring|wires/;
@@ -191,6 +204,21 @@ async function main() {
   world.signals = signals;
   const traffic = new TrafficManager(world, vlib, npcs);
   setBikeFall((_p, v, d) => traffic.fallBike(v, d, v.lastCrash, false));
+  // Babylon decides what to draw by looping over every mesh each frame (~5000). About 2200 are invisible static
+  // collision boxes that can never be drawn: hand it a list without them. Their world matrices are frozen
+  // (they never move), so collisions and picking through the grid still see them exactly where they are.
+  {
+    const skip = new Set<AbstractMesh>();
+    for (const m of Grid.current!.members) if (!m.isVisible && !m.getChildMeshes().length) { m.computeWorldMatrix(true); m.freezeWorldMatrix(); skip.add(m); }
+    const cand = { data: [] as AbstractMesh[], length: 0 };
+    let dirty = true;
+    scene.onNewMeshAddedObservable.add(() => (dirty = true));
+    scene.onMeshRemovedObservable.add(() => (dirty = true));
+    scene.getActiveMeshCandidates = () => {
+      if (dirty) { cand.data = scene.meshes.filter((m) => !skip.has(m)); cand.length = cand.data.length; dirty = false; }
+      return cand;
+    };
+  }
   signals.onKnock = (p, v, sp) => {
     audio.clang(p);
     if (v.driver !== "player") return;

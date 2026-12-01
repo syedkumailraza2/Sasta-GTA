@@ -1,5 +1,9 @@
 import { Grid } from "./grid";
-import { AbstractMesh, FreeCamera, Ray, Scene, Vector3 } from "@babylonjs/core";
+import { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
+import { Ray } from "@babylonjs/core/Culling/ray";
+import { Scene } from "@babylonjs/core/scene";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 
 const MIN_PITCH = -0.55, MAX_PITCH = 1.1, SENS = 0.0025;
 

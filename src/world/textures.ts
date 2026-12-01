@@ -1,4 +1,6 @@
-import { DynamicTexture, Scene, Texture } from "@babylonjs/core";
+import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import { Scene } from "@babylonjs/core/scene";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import type { Rng } from "./rng";
 
 const HI = `"Rozha One", "Kohinoor Devanagari", "Noto Sans Devanagari", sans-serif`;

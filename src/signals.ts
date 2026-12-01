@@ -1,5 +1,13 @@
-import { Color3, InstancedMesh, Mesh, MeshBuilder, Quaternion, Scene, StandardMaterial, TransformNode, Vector3 } from "@babylonjs/core";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { InstancedMesh } from "@babylonjs/core/Meshes/instancedMesh";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
+import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Scene } from "@babylonjs/core/scene";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { neighbours, nodePos, type Node } from "./nav";
+import { Grid } from "./grid";
 import { N, ROAD, BLOCK, groundAt, cellLand, segmentLand, roadCenter, KERB } from "./world/town";
 import type { Vehicle } from "./vehicles";
 
@@ -62,6 +70,7 @@ export class Signals {
       const c = MeshBuilder.CreateBox("knockCol", { width: 0.4, height: 3, depth: 0.4 }, scene);
       c.position.set(x, 1.5 + node.position.y, z); c.isVisible = false; c.checkCollisions = true; c.isPickable = false;
       c.collisionGroup = 2; // walkers bump into it; vehicles (mask ~2) knock it over instead
+      Grid.current?.add(c); // static until knocked (then disabled), so the collision grid can hold it
       const p: Prop = { kind, node, collider: c, x, z, down: false, fall: null, downT: 0, bulbs: [] };
       this.props.push(p);
       return p;
